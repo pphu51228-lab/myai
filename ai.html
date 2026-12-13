@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI โปรแกรมโกง</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f4f1ff;font-family:"Segoe UI",Tahoma,sans-serif;background:linear-gradient(-45deg,#1b1340,#3a1c71,#14486b,#5b1d5e);background-size:400% 400%;animation:bg 14s ease infinite}
+@keyframes bg{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.95)}}
+@keyframes float{50%{transform:translate(40px,-50px) scale(1.2)}}
+body::before,body::after{content:"";position:fixed;width:240px;height:240px;border-radius:50%;background:#ff6ac1;filter:blur(70px);opacity:.35;top:8%;left:-60px;animation:float 9s ease-in-out infinite;pointer-events:none;z-index:-1}
+body::after{background:#42e8e0;top:auto;left:auto;right:-60px;bottom:8%;animation-duration:12s}
+input,select,button{font:inherit;border:1px solid #ffffff30;border-radius:999px;padding:12px 18px;outline:none;min-width:0}
+input,select{background:#ffffff18;color:#fff;transition:.25s}
+select option{color:#111}
+input::placeholder{color:#cfc8ee}
+input:focus,select:focus{border-color:#7df3ea;box-shadow:0 0 0 4px #7df3ea30}
+button{background:linear-gradient(120deg,#ff6ac1,#8b7bff,#42e8e0);background-size:200% 100%;color:#fff;border:0;font-weight:700;cursor:pointer;transition:.3s;text-shadow:0 1px 3px #0006}
+button:hover{background-position:100% 0;transform:translateY(-2px);box-shadow:0 8px 20px #0005}
+button:active{transform:scale(.95)}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{margin:10px;padding:12px 18px;background:#ffffff16;backdrop-filter:blur(12px);border-radius:24px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:18px}
+#gate{margin:auto;width:90%;max-width:340px;display:flex;flex-direction:column;gap:14px;text-align:center;background:#ffffff16;backdrop-filter:blur(14px);padding:28px 22px;border-radius:32px;animation:pop .6s ease}
+#gate::before{content:"";width:72px;height:72px;margin:auto;border-radius:50%;background:conic-gradient(#ff6ac1,#8b7bff,#42e8e0,#ff6ac1);-webkit-mask:radial-gradient(transparent 45%,#000 47%);mask:radial-gradient(transparent 45%,#000 47%);animation:spin 3s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#app{display:none;flex:1;flex-direction:column;min-height:0}
+#chat{flex:1;overflow:auto;padding:6px 14px;display:flex;flex-direction:column;gap:10px}
+.me,.ai{flex-shrink:0;padding:11px 16px;border-radius:22px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;animation:pop .35s ease}
+.me{align-self:flex-end;background:linear-gradient(120deg,#8b7bff,#ff6ac1);border-bottom-right-radius:6px}
+.ai{align-self:flex-start;background:#ffffff1f;border-bottom-left-radius:6px}
+.ai.code{font:13px/1.55 Consolas,monospace;background:#0d0a22d9;color:#b8fff5;white-space:pre;overflow:auto;padding:16px}
+.dots{display:flex;gap:5px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#fff;animation:jump .9s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes jump{30%{transform:translateY(-6px)}}
+#f{display:flex;gap:8px;padding:10px}
+#f input{flex:1}
+#msg{color:#ffb3c1;min-height:1.4em}
+#out{display:none;padding:6px 14px;font-size:13px}
+</style></head><body>
+<header><span>AI โปรแกรมโกง</span><button id="out">ออกจากระบบ</button></header>
+<div id="gate">
+  <h2>ใส่คีย์เพื่อเข้าใช้งาน</h2>
+  <input id="key" type="password" placeholder="AIG-XXXX-XXXXXX-XXXXXXX" autocomplete="off">
+  <button id="enter">เข้าสู่ระบบ</button>
+  <div id="msg"></div>
+</div>
+<div id="app">
+  <div id="chat"></div>
+  <div id="f"><input id="q" placeholder="พิมพ์คำสั่ง..." autocomplete="off"><button type="button" id="send">ส่ง</button></div>
+</div>
+<script>
+const SECRET="change-me-1234"; // ต้องตรงกับใน keyadmin.html
+const $=id=>document.getElementById(id);
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0).toString(36).toUpperCase().padStart(7,"0")}
+const today=()=>Math.floor((Date.now()+7*3600000)/86400000);
+function check(k){
+  const p=k.toUpperCase().replace(/[\u2010-\u2015\u2212]/g,"-").replace(/[\s\u200B-\u200D\uFEFF]/g,"").match(/AIG-([0-9A-Z]+)-([0-9A-Z]+)-([0-9A-Z]{7})/);
+  if(!p)return "รูปแบบคีย์ไม่ครบ ให้กดคัดลอกแล้ววางทั้งคีย์";
+  if(hash(SECRET+p[1]+p[2])!==p[3])return "คีย์ไม่ตรง เช็กว่า SECRET ในทั้ง 2 ไฟล์เหมือนกัน";
+  const exp=parseInt(p[1],36);
+  if(exp&&today()>exp)return "คีย์หมดอายุแล้ว";
+  return "";
+}
+const store={get(){try{return localStorage.getItem("aig_key")}catch(e){return null}},set(v){try{v?localStorage.setItem("aig_key",v):localStorage.removeItem("aig_key")}catch(e){}}};
+function show(ok){$("gate").style.display=ok?"none":"flex";$("app").style.display=ok?"flex":"none";$("out").style.display=ok?"block":"none"}
+function received(){
+  const m=location.hash.match(/^#k=(.+)$/);if(!m)return;
+  history.replaceState(null,"",location.pathname+location.search);
+  const e=check(m[1]);$("msg").textContent=e;
+  if(!e){store.set(m[1]);current=m[1];show(true)}
+}
+let current=store.get();
+if(current){const e=check(current);if(e){$("msg").textContent=e;store.set("")}else show(true)}
+received();addEventListener("hashchange",received);
+$("enter").onclick=()=>{const k=$("key").value,e=check(k);$("msg").textContent=e;if(!e){current=k;store.set(k);show(true)}};
+$("out").onclick=()=>{store.set("");current=null;$("key").value="";show(false)};
+
+const R=n=>Math.floor(Math.random()*n), pick=a=>a[R(a.length)];
+function code(){
+  const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+  const cls=pick(["Engine","Manager","Processor","Controller","Analyzer"]);
+  const item=pick(["Record","Node","Packet","Entry","Block"]);
+  const names=shuffle(["update","scan","rebuild","optimize","verify","calculate","refresh","filter","balance","merge"]).slice(0,6);
+  const bodies=[
+    ()=>`        for (auto& it : items) {\n            it.value = (it.value * ${R(7)+2} + ${R(90)+1}) % ${R(9000)+1000};\n        }`,
+    ()=>`        std::sort(items.begin(), items.end(),\n                  [](const ${item}& a, const ${item}& b) {\n                      return a.value > b.value;\n                  });`,
+    ()=>`        long total = 0;\n        for (const auto& it : items) {\n            if (it.active) total += it.value;\n        }\n        log("total = " + std::to_string(total));`,
+    ()=>`        for (std::size_t i = 0; i < items.size(); ++i) {\n            if (items[i].value % ${R(5)+2} == 0) {\n                items[i].active = !items[i].active;\n            }\n        }`,
+    ()=>`        int best = 0;\n        for (const auto& it : items) {\n            best = std::max(best, it.value);\n        }\n        log("max = " + std::to_string(best));`,
+    ()=>`        int step = 0;\n        while (step < ${R(8)+3}) {\n            for (auto& it : items) it.value ^= (step << ${R(4)+1});\n            ++step;\n        }`
+  ];
+  const methods=shuffle(bodies).map((f,i)=>`    void ${names[i]}() {\n        log("${names[i]}...");\n${f()}\n    }`).join("\n\n");
+  return `#include <algorithm>
+#include <iostream>
+#include <string>
+#include <vector>
+
+constexpr int MAX_ITEMS = ${R(40)+16};
+constexpr unsigned SEED = 0x${(R(0xEFFFFF)+0x100000).toString(16).toUpperCase()};
+
+struct ${item} {
+    int id;
+    int value;
+    bool active;
+};
+
+class ${cls} {
+public:
+    ${cls}() : state(SEED) {
+        for (int i = 0; i < MAX_ITEMS; ++i) {
+            items.push_back({i, next() % 1000, i % ${R(4)+2} != 0});
+        }
+    }
+
+${methods}
+
+    void report() const {
+        for (const auto& it : items) {
+            std::cout << "[" << it.id << "] " << it.value
+                      << (it.active ? " ON" : " OFF") << '\\n';
+        }
+    }
+
+private:
+    std::vector<${item}> items;
+    unsigned state;
+
+    int next() {
+        state = state * 1103515245u + 12345u;
+        return static_cast<int>((state >> 16) & 0x7FFF);
+    }
+
+    static void log(const std::string& msg) {
+        std::cout << "> " << msg << '\\n';
+    }
+};
+
+int main() {
+    ${cls} app;
+    for (int round = 1; round <= ${R(4)+2}; ++round) {
+        std::cout << "=== round " << round << " ===\\n";
+${names.map(n=>`        app.${n}();`).join("\n")}
+    }
+    app.report();
+    std::cout << "done" << std::endl;
+    return 0;
+}`;
+}
+function add(cls,text){const d=document.createElement("div");d.className=cls;d.textContent=text;$("chat").appendChild(d);$("chat").scrollTop=$("chat").scrollHeight;return d}
+function reply(q){
+  const t=q.toLowerCase();
+  if(/python|ไพทอน|ไพธอน|java|จาวา|html|css|php|lua|c#|ซีชาร์ป|c sharp|rust|swift|kotlin|ruby|sql|typescript|golang|\bgo\b|ภาษา\s*go|ภาษา\s*(c|ซี)(?!\s*(\+|#|พลัส|ชาร์ป|[a-z]))/.test(t))return {text:"ผมทำแค่c++คับ"};
+  if(!/c\+\+|cpp|ซีพลัส|โค้ด|โค๊ด|code/.test(t)&&/หวัดดี|สวัสดี|ดีครับ|ดีคับ|ดีจ้า|\bhello\b|\bhi\b/.test(t))
+    return {text:"หวัดดีคับ ผมชื่อ AI โปรแกรมโกง ผมเขียนโค้ด c++ ได้ พิมพ์มาได้เลยคับ"};
+  return {text:code(),code:true};
+}
+function send(){
+  const q=$("q").value.trim();if(!q)return;
+  const err=check(current||"");if(err){store.set("");$("msg").textContent=err;show(false);return}
+  add("me",q);$("q").value="";
+  const r=reply(q);
+  const w=add("ai","");w.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
+  setTimeout(()=>{w.className=r.code?"ai code":"ai";w.textContent=r.text;$("chat").scrollTop=$("chat").scrollHeight},900);
+}
+$("send").onclick=send;
+$("q").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send()};
+$("key").onkeydown=e=>{if(e.key==="Enter")$("enter").click()};
+</script></body></html>
